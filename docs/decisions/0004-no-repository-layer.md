@@ -3,7 +3,7 @@
 ## Context
 
 Many .NET samples wrap EF Core in repositories and route every call through a
-mediator. This service has two aggregates and a handful of use cases.
+mediator. This service has a few aggregates and a handful of use cases.
 
 ## Decision
 

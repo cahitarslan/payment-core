@@ -2,15 +2,22 @@
 
 [English](README.md) | **Türkçe**
 
-Küçük ama gerçek kurallarla çalışan bir ödeme çekirdeği. .NET 10 ve PostgreSQL ile yazıldı. Amacı, para tutan bir sistemin en zor üç problemini küçük ve okunabilir bir kod tabanında çözüp kanıtlamak:
+Küçük ama gerçek kurallarla çalışan bir ödeme çekirdeği. .NET 10 ve PostgreSQL ile yazıldı. Amacı, para tutan bir sistemin en zor dört problemini küçük ve okunabilir bir kod tabanında çözüp kanıtlamak:
 
 1. **Para yoktan var olmamalı, kaybolmamalı.** Her hareket çift taraflı hesap defterine yazılır.
 2. **Aynı ödeme iki kez çekilmemeli.** İstek ağ hatası yüzünden tekrar gelirse ilk cevap aynen döner.
 3. **Aynı anda gelen istekler bakiyeyi eksiye düşürmemeli.** Satır kilitleri ve veritabanı kısıtları bunu garanti eder.
+4. **Banka bozulduğunda para kaybolmamalı, iki kez de gitmemeli.** Para çekme önce parayı ayırır, bankayı veritabanı işleminin dışında çağırır ve güvenle yeniden denenebilir.
 
-Bu bir simülasyondur. Gerçek kart verisi işlemez, gerçek bir bankaya bağlanmaz, PCI DSS kapsamında değildir.
+Bu bir simülasyondur. Gerçek kart verisi işlemez, yalnızca kendi banka simülatörüyle konuşur, PCI DSS kapsamında değildir.
 
 Arka plan: [Ödeme sisteminde para nerelerde kaybolur? 9 senaryo, gerçek ölçüm](https://cahitarslan.com/blog/odeme-sisteminde-para-nerede-kaybolur/) yazısı, bu korumalar olmadığında neler olduğunu rakamlarla gösteriyor. O yazının deneyleri [payment-failure-lab](https://github.com/cahitarslan/payment-failure-lab) reposunda. Bu repo ise çözümleri tek bir çalışan sistemde bir araya getiriyor.
+
+## Canlı demo
+
+![Aynı ödeme 20 kez gönderildikten sonra demo sayfası: para bir kez hareket etti](docs/images/demo.png)
+
+API'yi çalıştırıp `http://localhost:5253/demo/` adresini açın. Sayfa, arkasındaki API'ye aynı anda 20 gerçek istek gönderir. Önce tek bir anahtarla, sonra 20 ayrı anahtarla dener ve paranın gerçekte kaç kez hareket ettiğini gösterir. Sayfadaki her rakam HTTP cevaplarından gelir. Sayfanın Türkçesi sağ üstteki düğmeyle açılır.
 
 ## Durum
 
@@ -20,11 +27,12 @@ Arka plan: [Ödeme sisteminde para nerelerde kaybolur? 9 senaryo, gerçek ölç�
 | Cüzdan açma, para yatırma, ödeme | Hazır |
 | Tekrar koruması (`Idempotency-Key`) | Hazır |
 | Eşzamanlılık güvenliği ve testleri | Hazır |
-| İade (tam ve kısmi) | Planlandı |
-| Outbox ve RabbitMQ (MassTransit) | Planlandı |
-| Banka simülatörü, yeniden deneme, devre kesici | Planlandı |
-| Gün sonu mutabakatı | Planlandı |
-| OpenTelemetry ile izleme | Planlandı |
+| İade (tam ve kısmi) | Hazır |
+| Banka simülatörü üzerinden para çekme, yeniden deneme, devre kesici | Hazır |
+| Outbox ve RabbitMQ (MassTransit) | Hazır |
+| Gün sonu mutabakatı | Hazır |
+| OpenTelemetry ile iz ve metrik | Hazır |
+| İnteraktif demo sayfası | Hazır |
 
 ## Nasıl çalışır
 
@@ -36,14 +44,18 @@ Sistemde iki tür hesap var. Cüzdanlar **borç (liability)** hesabıdır: platf
 |---|---|---|
 | Para yatırma | Platformun banka hesabı | Müşteri cüzdanı |
 | Ödeme | Ödeyen cüzdan | Alan cüzdan |
+| İade | Alan cüzdan | Ödeyen cüzdan |
+| Para çekme istendi | Cüzdan | Para çekme ara hesabı |
+| Banka para çekmeyi onayladı | Para çekme ara hesabı | Platformun banka hesabı |
+| Banka para çekmeyi reddetti | Para çekme ara hesabı | Cüzdan |
 
-Her kayıtta borç toplamı alacak toplamına eşittir. Defter satırları yalnızca eklenir. Güncelleme ve silme denemelerini veritabanındaki bir trigger reddeder. Düzeltme gerekiyorsa ters kayıt atılır.
+Her kayıtta borç toplamı alacak toplamına eşittir. Defter satırları yalnızca eklenir. Güncelleme ve silme denemelerini veritabanındaki bir trigger reddeder. Düzeltme gerekiyorsa ters kayıt atılır. İade tam olarak budur.
 
 Tutarlar kuruş cinsinden tam sayı olarak tutulur (`1050` = 10,50 TL). Ondalıklı sayı hiçbir yerde kullanılmaz.
 
 ### Tekrar koruması
 
-`POST /payments` ve para yatırma istekleri `Idempotency-Key` başlığı ister. Anahtarın kaydı, para hareketi ve saklanan cevap **tek bir veritabanı işleminde** yazılır:
+Para hareket ettiren her istek `Idempotency-Key` başlığı ister. Anahtarın kaydı, para hareketi ve saklanan cevap **tek bir veritabanı işleminde** yazılır:
 
 - Aynı anahtarla tekrar gelen istek, saklanan cevabı bayt bayt aynı şekilde alır. Cevapta `Idempotent-Replayed: true` başlığı bulunur.
 - Aynı anahtar farklı bir içerikle gelirse istek `422 idempotency_key_reused` ile reddedilir.
@@ -54,6 +66,46 @@ Tutarlar kuruş cinsinden tam sayı olarak tutulur (`1050` = 10,50 TL). Ondalık
 
 Bir ödeme, dokunduğu hesapları `SELECT ... FOR UPDATE` ile ve her zaman hesap kimliği sırasıyla kilitler. Sıra sabit olduğu için karşılıklı iki ödeme birbirini kilitleyemez (deadlock olmaz). Ek güvence olarak tablodaki `CHECK` kısıtı cüzdan bakiyesinin eksiye düşmesini veritabanı seviyesinde engeller.
 
+### İade
+
+`POST /payments/{id}/refunds` çekilmiş bir ödemenin tamamını ya da bir kısmını geri verir. `amount` gönderilmezse kalan tutarın tamamı iade edilir. Aynı ödemenin iadeleri aynı hesap kilitlerinde sıraya girer ve ödeme satırı ancak kilitler alındıktan sonra okunur. Bu yüzden aynı anda gelen iadelerin toplamı ödenen tutarı hiçbir zaman aşamaz. Aynı kuralı veritabanında bir `CHECK` kısıtı da uygular.
+
+### Para çekme ve banka
+
+Para çekme, parayı bir banka hesabına gönderir. Banka, sistemin veritabanı gibi geri alınamayan şekillerde bozulabilen tek parçasıdır. Bu yüzden banka hiçbir zaman bir veritabanı işleminin içinde çağrılmaz:
+
+1. `POST /accounts/{id}/payouts` parayı cüzdandan ara hesaba alır, aynı işlemde outbox tablosuna bir mesaj yazar ve `202 Accepted` döner.
+2. Arka plandaki bir servis mesajı RabbitMQ'ya yayınlar. Mesajı alan tüketici, para çekme kimliğini havale referansı olarak kullanıp bankayı çağırır.
+3. Bankanın cevabı ikinci bir işlemde kaydedilir: para ya platformdan çıkar ya da cüzdana geri döner.
+
+Banka çağrısı; artan bekleme süreli ve rastgele sapmalı yeniden deneme, deneme başına ve toplam zaman aşımı, bir de devre kesiciden geçer. Havaleyi yeniden denemek güvenlidir, çünkü banka referansı tekrar koruma anahtarı olarak kullanır. En kötü durumun, yani bankanın parayı gönderip cevap verememesinin ayrı bir testi var.
+
+Banka, bu repodaki küçük bir simülatördür (`src/PaymentCore.BankSimulator`). İstenince bozulur:
+
+```bash
+# Sıradaki havaleyi kaydet, sonra 500 dön
+curl -X POST localhost:5254/admin/faults -H "Content-Type: application/json" \
+  -d '{"mode":"book_then_fail","count":1}'
+```
+
+`0000` ile biten hedef hesaplar, kapalı hesap gibi reddedilir.
+
+### Mutabakat
+
+`GET /reconciliation?date=2026-11-28` iki şeyi kontrol eder: defter kendi içinde tutarlı mı (borç = alacak, her bakiye kendi satırlarının toplamına eşit) ve defter bankanın o günkü ekstresiyle uyuşuyor mu. Farklar türüyle raporlanır: `missing_in_ledger`, `missing_in_bank`, `amount_mismatch`, `not_completed_in_ledger`. Rapor hiçbir veriyi değiştirmez.
+
+### İzleme
+
+Servis; HTTP, SQL, banka istemcisi, mesajlaşma ve kendi sayaçları için OpenTelemetry izleri ve metrikleri üretir (`paymentcore.payments`, `paymentcore.refunds`, `paymentcore.payouts`, `paymentcore.idempotency.replays`, `paymentcore.outbox.published`, `paymentcore.reconciliation.discrepancies`). İz bilgisi her outbox satırıyla birlikte saklanır. Böylece tek bir iz HTTP isteğini, yayını, tüketiciyi ve banka çağrısını birlikte gösterir.
+
+`OTEL_EXPORTER_OTLP_ENDPOINT` ayarlanmadıkça dışarıya hiçbir şey gönderilmez. İzlere yerelde bakmak için:
+
+```bash
+docker compose --profile observability up -d
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317 dotnet run --project src/PaymentCore.Api
+# http://localhost:18888 adresini açın
+```
+
 Kararların gerekçeleri ve değerlendirilen alternatifler: [docs/decisions](docs/decisions).
 
 ## Çalıştırma
@@ -61,11 +113,12 @@ Kararların gerekçeleri ve değerlendirilen alternatifler: [docs/decisions](doc
 Gerekenler: .NET 10 SDK ve Docker.
 
 ```bash
-docker compose up -d
+docker compose up -d                                  # PostgreSQL ve RabbitMQ
+dotnet run --project src/PaymentCore.BankSimulator    # banka, :5254
 dotnet run --project src/PaymentCore.Api -- --Database:MigrateOnStartup=true
 ```
 
-API `http://localhost:5253` adresinde açılır.
+API `http://localhost:5253` adresinde açılır. RabbitMQ olmadan çalıştırmak için `--Messaging:Transport=InMemory` ekleyin.
 
 ```bash
 # İki cüzdan aç
@@ -85,6 +138,22 @@ curl -i -X POST localhost:5253/payments \
   -d '{"payerAccountId":"{aliceId}","payeeAccountId":"{shopId}","amount":2500,"currency":"TRY","description":"order 42"}'
 ```
 
+```bash
+# O ödemenin 10,00 TL'sini iade et
+curl -X POST localhost:5253/payments/{paymentId}/refunds \
+  -H "Content-Type: application/json" -H "Idempotency-Key: refund-1" \
+  -d '{"amount":1000,"reason":"damaged item"}'
+
+# 15,00 TL'yi bir banka hesabına çek, sonra tamamlanmasını izle
+curl -X POST localhost:5253/accounts/{shopId}/payouts \
+  -H "Content-Type: application/json" -H "Idempotency-Key: payout-1" \
+  -d '{"amount":1500,"currency":"TRY","destination":"TR330006100519786457841326"}'
+curl localhost:5253/payouts/{payoutId}
+
+# Gün sonu kontrolü
+curl "localhost:5253/reconciliation"
+```
+
 Yetersiz bakiyeli ödeme hata dönmez. `status: "declined"` olarak kaydedilir, böylece denemenin izi kalır. Hata kodlarının tamamı: [docs/errors.md](docs/errors.md).
 
 ## Testler
@@ -93,7 +162,7 @@ Yetersiz bakiyeli ödeme hata dönmez. `status: "declined"` olarak kaydedilir, b
 dotnet test
 ```
 
-Entegrasyon testleri gerçek PostgreSQL üzerinde çalışır. Kilitleme ve tekrar koruması veritabanı davranışı olduğu için bellek içi sahte veritabanı bir şey kanıtlamaz. Testler varsayılan olarak Docker'da geçici bir PostgreSQL başlatır. Hazır bir sunucu kullanmak için:
+Entegrasyon testleri gerçek PostgreSQL üzerinde çalışır. Kilitleme ve tekrar koruması veritabanı davranışı olduğu için bellek içi sahte veritabanı bir şey kanıtlamaz. Banka simülatörü bellekte çalışır ve gerçek HTTP hattı üzerinden çağrılır; yeniden deneme ve devre kesici de devrededir. Mesajlar MassTransit'in bellek içi taşıyıcısıyla gider, bu yüzden testler mesaj kuyruğu istemez. Testler varsayılan olarak Docker'da geçici bir PostgreSQL başlatır. Hazır bir sunucu kullanmak için:
 
 ```bash
 PAYMENTCORE_TEST_POSTGRES="Host=localhost;Username=postgres;Password=postgres" dotnet test
@@ -108,14 +177,22 @@ PAYMENTCORE_TEST_POSTGRES="Host=localhost;Username=postgres;Password=postgres" d
 | İki cüzdan arasında 40 karşılıklı ödeme | Deadlock olmaz, toplam para değişmez |
 | 5 cüzdan arasında 100 rastgele eşzamanlı ödeme | Borç = alacak, her bakiye defterden yeniden hesaplananla aynı |
 | Defter satırını güncelleme ve silme | Veritabanı reddeder |
+| 1.000'lik ödemeye aynı anda 10 tane 300'lük iade | Tam 3'ü geçer, 900 geri verilir, asla fazlası değil |
+| Banka havaleyi kaydeder, sonra 500 döner | Yeniden deneme aynı havaleyi alır; bankada tam bir kayıt vardır |
+| Banka iki çağrı boyunca kapalı | Müşteri fark etmez; para çekme tamamlanır |
+| Banka tamamen kapalı | Devre açılır, çağrılar durur, para ayrılmış ve kayıtlı kalır |
+| Aynı para çekme mesajı iki kez gelir | Para çekme bir kez sonuçlanır |
+| Hata veren istek | Outbox'a mesaj bırakmaz; tekrar eden istek tam bir mesaj bırakır |
+| Veritabanında elle değiştirilen bakiye | Mutabakat hesabı ve iki rakamı da gösterir |
 
 ## Proje yapısı
 
 ```
 src/
   PaymentCore.Domain          İş kuralları. EF Core ya da ASP.NET bağımlılığı yok.
-  PaymentCore.Infrastructure  EF Core, migration'lar, tekrar koruması.
-  PaymentCore.Api             Minimal API uçları ve kullanım senaryoları.
+  PaymentCore.Infrastructure  EF Core, migration'lar, tekrar koruması, outbox, telemetri.
+  PaymentCore.Api             Minimal API uçları, kullanım senaryoları, banka istemcisi, demo sayfası.
+  PaymentCore.BankSimulator   Hata üretebilen sahte banka.
 tests/
   PaymentCore.UnitTests         Alan kuralları.
   PaymentCore.IntegrationTests  Gerçek PostgreSQL ile uçtan uca ve eşzamanlılık testleri.
