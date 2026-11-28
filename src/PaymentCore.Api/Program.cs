@@ -38,6 +38,10 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     await scope.ServiceProvider.GetRequiredService<PaymentCoreDbContext>().Database.MigrateAsync();
 }
 
+// The interactive demo at /demo/ is a static page that calls the endpoints below.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.MapHealthChecks("/health");
 app.MapAccountEndpoints();
 app.MapPaymentEndpoints();

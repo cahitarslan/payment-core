@@ -49,7 +49,14 @@ public class ApiFixture : IAsyncLifetime
 
         await ExecuteAdminAsync($"CREATE DATABASE \"{_databaseName}\"");
 
-        var connectionString = new NpgsqlConnectionStringBuilder(_adminConnectionString) { Database = _databaseName }.ConnectionString;
+        // Test classes run in parallel, each with its own database and pool, and
+        // PostgreSQL allows 100 connections by default. A small pool per fixture
+        // keeps the total under that; requests simply queue for a connection.
+        var connectionString = new NpgsqlConnectionStringBuilder(_adminConnectionString)
+        {
+            Database = _databaseName,
+            MaxPoolSize = 10,
+        }.ConnectionString;
         _bankFactory = new WebApplicationFactory<Bank>();
         _ = _bankFactory.Server;
 
