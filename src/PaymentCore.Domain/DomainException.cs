@@ -21,6 +21,11 @@ public static class ErrorCodes
     public const string AccountNotFound = "account_not_found";
     public const string AccountCodeTaken = "account_code_taken";
     public const string PaymentNotFound = "payment_not_found";
+    public const string PaymentNotRefundable = "payment_not_refundable";
+    public const string RefundExceedsPayment = "refund_exceeds_payment";
+    public const string PayoutNotFound = "payout_not_found";
+    public const string PayoutNotPending = "payout_not_pending";
+    public const string InvalidDestination = "invalid_destination";
     public const string IdempotencyKeyMissing = "idempotency_key_missing";
     public const string IdempotencyKeyInvalid = "idempotency_key_invalid";
     public const string IdempotencyKeyReused = "idempotency_key_reused";

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using PaymentCore.Domain;
+using Polly;
 
 namespace PaymentCore.Api.Common;
 
@@ -22,6 +23,15 @@ internal sealed class DomainExceptionHandler(IProblemDetailsService problemDetai
             return await WriteAsync(httpContext, exception, badRequest.StatusCode, "The request could not be read.", "malformed_request");
         }
 
+        if (exception is HttpRequestException or ExecutionRejectedException)
+        {
+            // The only outbound call made while serving a request is to the bank
+            // (reconciliation). Unreachable, timed out or circuit open: say so,
+            // instead of a bare 500.
+            return await WriteAsync(
+                httpContext, exception, StatusCodes.Status503ServiceUnavailable, "The bank could not be reached.", "bank_unavailable");
+        }
+
         if (exception is not DomainException domainException)
         {
             return false;
@@ -29,7 +39,7 @@ internal sealed class DomainExceptionHandler(IProblemDetailsService problemDetai
 
         var status = domainException.Code switch
         {
-            ErrorCodes.AccountNotFound or ErrorCodes.PaymentNotFound => StatusCodes.Status404NotFound,
+            ErrorCodes.AccountNotFound or ErrorCodes.PaymentNotFound or ErrorCodes.PayoutNotFound => StatusCodes.Status404NotFound,
             ErrorCodes.AccountCodeTaken => StatusCodes.Status409Conflict,
             ErrorCodes.IdempotencyKeyMissing or ErrorCodes.IdempotencyKeyInvalid => StatusCodes.Status400BadRequest,
             _ => StatusCodes.Status422UnprocessableEntity,

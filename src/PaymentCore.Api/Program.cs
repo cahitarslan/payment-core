@@ -1,7 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using PaymentCore.Api.Accounts;
+using PaymentCore.Api.Bank;
 using PaymentCore.Api.Common;
 using PaymentCore.Api.Payments;
+using PaymentCore.Api.Payouts;
+using PaymentCore.Api.Reconciliation;
 using PaymentCore.Infrastructure;
 using PaymentCore.Infrastructure.Persistence;
 
@@ -13,6 +16,12 @@ var connectionString = builder.Configuration.GetConnectionString("Postgres")
 builder.Services.AddPaymentCoreInfrastructure(connectionString);
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<PaymentService>();
+builder.Services.AddScoped<PayoutService>();
+builder.Services.AddScoped<PayoutProcessor>();
+builder.Services.AddScoped<ReconciliationService>();
+builder.Services.AddBankClient(builder.Configuration);
+builder.Services.AddMessaging(builder.Configuration);
+builder.Services.AddObservability(builder.Configuration);
 builder.Services.ConfigureHttpJsonOptions(options => ApiJson.Configure(options.SerializerOptions));
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
@@ -32,6 +41,8 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 app.MapHealthChecks("/health");
 app.MapAccountEndpoints();
 app.MapPaymentEndpoints();
+app.MapPayoutEndpoints();
+app.MapReconciliationEndpoints();
 
 await app.RunAsync();
 

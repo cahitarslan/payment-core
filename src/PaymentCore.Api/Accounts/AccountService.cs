@@ -56,7 +56,7 @@ internal sealed class AccountService(PaymentCoreDbContext db, IdempotentExecutor
             new { accountId, request.Amount, amount.Currency },
             async ct =>
             {
-                var settlementId = await EnsureSettlementAccountAsync(amount.Currency, ct);
+                var settlementId = await db.EnsureSettlementAsync(amount.Currency, clock, ct);
                 var accounts = await db.LockAccountsAsync([settlementId, accountId], ct);
                 var wallet = accounts[accountId];
 
@@ -73,24 +73,5 @@ internal sealed class AccountService(PaymentCoreDbContext db, IdempotentExecutor
                 return (StatusCodes.Status200OK, ApiJson.Serialize(AccountResponse.From(wallet)));
             },
             cancellationToken);
-    }
-
-    /// <summary>
-    /// Each currency has one platform-owned settlement account. It is created on
-    /// first use; ON CONFLICT makes concurrent first deposits safe.
-    /// </summary>
-    private async Task<Guid> EnsureSettlementAccountAsync(string currency, CancellationToken cancellationToken)
-    {
-        var code = $"SYSTEM_SETTLEMENT_{currency}";
-        var now = clock.GetUtcNow();
-        await db.Database.ExecuteSqlInterpolatedAsync(
-            $"""
-             INSERT INTO accounts (id, code, type, currency, balance, created_at)
-             VALUES ({Guid.CreateVersion7(now)}, {code}, {nameof(AccountType.Asset)}, {currency}, 0, {now})
-             ON CONFLICT (code) DO NOTHING
-             """,
-            cancellationToken);
-
-        return await db.Accounts.Where(a => a.Code == code).Select(a => a.Id).SingleAsync(cancellationToken);
     }
 }

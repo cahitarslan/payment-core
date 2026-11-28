@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using PaymentCore.Domain;
+using PaymentCore.Infrastructure.Observability;
 using PaymentCore.Infrastructure.Persistence;
 
 namespace PaymentCore.Infrastructure.Idempotency;
@@ -70,6 +71,7 @@ public sealed partial class IdempotentExecutor(
             }
 
             LogReplay(logger, scope);
+            Telemetry.IdempotentReplays.Add(1, Telemetry.Tag("scope", scope));
             return new IdempotentResponse(existing.StatusCode!.Value, existing.ResponseBody!, Replayed: true);
         }
 

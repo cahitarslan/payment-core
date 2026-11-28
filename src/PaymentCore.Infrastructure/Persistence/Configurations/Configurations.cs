@@ -3,7 +3,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PaymentCore.Domain.Accounts;
 using PaymentCore.Domain.Ledger;
 using PaymentCore.Domain.Payments;
+using PaymentCore.Domain.Payouts;
 using PaymentCore.Infrastructure.Idempotency;
+using PaymentCore.Infrastructure.Messaging;
 
 namespace PaymentCore.Infrastructure.Persistence.Configurations;
 
@@ -69,17 +71,75 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.ToTable("payments", table =>
         {
             table.HasCheckConstraint("ck_payments_amount_positive", "amount > 0");
+
+            // Defense in depth: a payment can never give back more than it took.
+            table.HasCheckConstraint("ck_payments_refunded_within_amount", "refunded_amount >= 0 AND refunded_amount <= amount");
         });
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Id).ValueGeneratedNever();
         builder.Property(p => p.Currency).HasMaxLength(3).IsFixedLength();
         builder.Property(p => p.Description).HasMaxLength(Payment.MaxDescriptionLength);
-        builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(16);
+        builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(32);
         builder.Property(p => p.DeclineReason).HasMaxLength(64);
         builder.HasOne<Account>().WithMany().HasForeignKey(p => p.PayerAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Account>().WithMany().HasForeignKey(p => p.PayeeAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(p => p.PayerAccountId);
         builder.HasIndex(p => p.PayeeAccountId);
+    }
+}
+
+internal sealed class RefundConfiguration : IEntityTypeConfiguration<Refund>
+{
+    public void Configure(EntityTypeBuilder<Refund> builder)
+    {
+        builder.ToTable("refunds", table =>
+        {
+            table.HasCheckConstraint("ck_refunds_amount_positive", "amount > 0");
+        });
+        builder.HasKey(r => r.Id);
+        builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Property(r => r.Currency).HasMaxLength(3).IsFixedLength();
+        builder.Property(r => r.Reason).HasMaxLength(Payment.MaxDescriptionLength);
+        builder.HasOne<Payment>().WithMany().HasForeignKey(r => r.PaymentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(r => r.PaymentId);
+    }
+}
+
+internal sealed class PayoutConfiguration : IEntityTypeConfiguration<Payout>
+{
+    public void Configure(EntityTypeBuilder<Payout> builder)
+    {
+        builder.ToTable("payouts", table =>
+        {
+            table.HasCheckConstraint("ck_payouts_amount_positive", "amount > 0");
+        });
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Id).ValueGeneratedNever();
+        builder.Property(p => p.Currency).HasMaxLength(3).IsFixedLength();
+        builder.Property(p => p.Destination).HasMaxLength(Payout.MaxDestinationLength);
+        builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(16);
+        builder.Property(p => p.FailureReason).HasMaxLength(64);
+        builder.Property(p => p.BankTransferId).HasMaxLength(64);
+        builder.HasOne<Account>().WithMany().HasForeignKey(p => p.AccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(p => p.AccountId);
+        builder.HasIndex(p => p.BankBookingDate);
+    }
+}
+
+internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage>
+{
+    public void Configure(EntityTypeBuilder<OutboxMessage> builder)
+    {
+        builder.ToTable("outbox_messages");
+        builder.HasKey(m => m.Id);
+        builder.Property(m => m.Id).UseIdentityAlwaysColumn();
+        builder.Property(m => m.Type).HasMaxLength(64);
+        builder.Property(m => m.Payload).HasColumnType("text");
+        builder.Property(m => m.TraceParent).HasMaxLength(64);
+
+        // The dispatcher only ever asks for unpublished rows; a partial index
+        // keeps that query fast no matter how large the table grows.
+        builder.HasIndex(m => m.Id).HasDatabaseName("ix_outbox_messages_unpublished").HasFilter("published_at IS NULL");
     }
 }
 

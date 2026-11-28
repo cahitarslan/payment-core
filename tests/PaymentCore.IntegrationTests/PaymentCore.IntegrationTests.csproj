@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\PaymentCore.Api\PaymentCore.Api.csproj" />
+    <ProjectReference Include="..\..\src\PaymentCore.BankSimulator\PaymentCore.BankSimulator.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
