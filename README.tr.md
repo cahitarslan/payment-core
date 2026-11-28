@@ -10,6 +10,8 @@ Küçük ama gerçek kurallarla çalışan bir ödeme çekirdeği. .NET 10 ve Po
 
 Bu bir simülasyondur. Gerçek kart verisi işlemez, gerçek bir bankaya bağlanmaz, PCI DSS kapsamında değildir.
 
+Arka plan: [Ödeme sisteminde para nerelerde kaybolur? 9 senaryo, gerçek ölçüm](https://cahitarslan.com/blog/odeme-sisteminde-para-nerede-kaybolur/) yazısı, bu korumalar olmadığında neler olduğunu rakamlarla gösteriyor. O yazının deneyleri [payment-failure-lab](https://github.com/cahitarslan/payment-failure-lab) reposunda. Bu repo ise çözümleri tek bir çalışan sistemde bir araya getiriyor.
+
 ## Durum
 
 | Parça | Durum |

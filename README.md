@@ -10,6 +10,8 @@ A small payment core that plays by real rules, built with .NET 10 and PostgreSQL
 
 This is a simulation. It does not process real card data, does not connect to a real bank and is not in PCI DSS scope.
 
+Background: [Where payment systems lose money: 9 failure modes, measured](https://cahitarslan.com/en/blog/where-payment-systems-lose-money/) shows, with numbers, what happens when these protections are missing. The experiments behind that post live in [payment-failure-lab](https://github.com/cahitarslan/payment-failure-lab); this repository puts the fixes together in one working system.
+
 ## Status
 
 | Part | Status |
