@@ -37,17 +37,21 @@ Arka plan: [Ödeme sisteminde para nerelerde kaybolur? 9 senaryo, gerçek ölç�
 
 ## Canlı demo
 
+**Deneyin: [payment-core.cahitarslan.com](https://payment-core.cahitarslan.com/demo/)**
+
 <p align="center">
-  <img src="docs/assets/demo.tr.gif" alt="Demo sayfası aynı ödemeyi tek bir tekrar koruma anahtarıyla 20 kez gönderiyor: para bir kez hareket ediyor, diğer 19 istek saklanan cevabı alıyor. Sonra 20 ayrı anahtar: para 20 kez hareket ediyor." width="800">
+  <img src="docs/assets/demo.png" alt="Aynı ödeme 20 kez gönderildikten sonra demo sayfası: para bir kez hareket etti, diğer 19 istek saklanan cevabı aldı" width="800">
 </p>
 
-API'yi çalıştırıp `http://localhost:5253/demo/` adresini açın. Sayfa, arkasındaki API'ye aynı anda 20 gerçek istek gönderir. Önce tek bir anahtarla, sonra 20 ayrı anahtarla dener ve paranın gerçekte kaç kez hareket ettiğini gösterir. Sayfadaki her rakam HTTP cevaplarından gelir. Sayfanın Türkçesi sağ üstteki düğmeyle açılır.
+Sayfa, arkasındaki API'ye aynı anda en fazla 50 gerçek istek gönderir ve defterin bu isteklerle ne yaptığını 3D bir sahnede gösterir. Üç senaryo var:
 
-| Tek anahtar, 20 istek | 20 ayrı anahtar |
-|---|---|
-| Para **bir kez** hareket eder. Diğer 19 istek ilk cevabı bayt bayt aynı şekilde alır. Müşteri 500,00 TL değil 25,00 TL öder. | Para **20 kez** hareket eder, çünkü sunucu için bunlar 20 ayrı ödemedir. İstemcinin tekrar denemede aynı anahtarı kullanması bu yüzden şart. |
+- **Yeniden deneme fırtınası.** Aynı ödeme tek bir idempotency anahtarıyla gelir: para bir kez hareket eder, diğer istekler saklanan cevabı alır.
+- **Anahtarsız deneme.** Aynı ödeme her seferinde yeni bir anahtarla gelir: para her seferinde hareket eder. Çift çekim budur.
+- **Bakiye yarışı.** Bakiyenin yalnızca dördüne yettiği farklı ödemeler aynı anda gelir: tam dördü geçer, bakiye sıfırın altına inmez.
 
-Demo yalnızca kendi bilgisayarınızda çalışır: [Çalıştırma](#çalıştırma) bölümündeki API, PostgreSQL ve banka simülatörü gerekir.
+Herhangi bir isteğe tıklayınca gerçek HTTP alışverişi görünür. Sayfadaki her rakam cevaplardan gelir; tarayıcı yalnızca onları canlandırır. Sayfanın Türkçesi sağ üstteki düğmeyle açılır.
+
+Herkese açık kopya `PublicDemo:Enabled` ile çalışır: her ziyaretçiye ve hepsine birden istek sınırı koyar, tutarları ve istek gövdesini sınırlar, yalnızca sayfanın kullandığı uçları açar ve veriyi her gün siler. Kurulumu [`deploy/compose.yaml`](deploy/compose.yaml) dosyasındadır. Yerelde API'yi çalıştırıp `http://localhost:5253/demo/` adresini açın.
 
 ## Mimari
 
@@ -76,7 +80,7 @@ Para hareket ettiren bir istek; defter kaydını, tekrar koruma kaydını ve par
 | Outbox ve RabbitMQ (MassTransit) | Hazır |
 | Gün sonu mutabakatı | Hazır |
 | OpenTelemetry ile iz ve metrik | Hazır |
-| İnteraktif demo sayfası | Hazır |
+| İnteraktif 3D demo, payment-core.cahitarslan.com adresinde herkese açık | Hazır |
 
 ## Nasıl çalışır
 
@@ -254,13 +258,15 @@ PAYMENTCORE_TEST_POSTGRES="Host=localhost;Username=postgres;Password=postgres" d
 src/
   PaymentCore.Domain          İş kuralları. EF Core ya da ASP.NET bağımlılığı yok.
   PaymentCore.Infrastructure  EF Core, migration'lar, tekrar koruması, outbox, telemetri.
-  PaymentCore.Api             Minimal API uçları, kullanım senaryoları, banka istemcisi, demo sayfası.
+  PaymentCore.Api             Minimal API uçları, kullanım senaryoları, banka istemcisi, demo sayfası ve herkese açık demo modu.
   PaymentCore.BankSimulator   Hata üretebilen sahte banka.
 tests/
   PaymentCore.UnitTests         Alan kuralları.
   PaymentCore.IntegrationTests  Gerçek PostgreSQL ile uçtan uca ve eşzamanlılık testleri.
 docs/
   decisions/                  Mimari karar notları.
+deploy/
+  compose.yaml                Herkese açık demo: demo modundaki API ve kendi PostgreSQL'i.
 ```
 
 ## Lisans

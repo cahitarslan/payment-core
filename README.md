@@ -37,17 +37,21 @@ Background: [Where payment systems lose money: 9 failure modes, measured](https:
 
 ## Live demo
 
+**Try it: [payment-core.cahitarslan.com](https://payment-core.cahitarslan.com/demo/)**
+
 <p align="center">
-  <img src="docs/assets/demo.gif" alt="The demo page sends the same payment 20 times with one idempotency key: money moves once and the other 19 requests get the stored answer. Then 20 different keys: money moves 20 times." width="800">
+  <img src="docs/assets/demo.png" alt="The demo page after sending the same payment 20 times: money moved once, the other 19 requests got the stored answer" width="800">
 </p>
 
-Run the API and open `http://localhost:5253/demo/`. The page sends 20 real requests at once to the API behind it, first with one idempotency key and then with 20 different ones, and shows how many times the money actually moved. Every number on it comes from the HTTP responses.
+The page sends up to 50 real requests at once to the API behind it and shows, in a 3D scene, what the ledger does with them. Three scenarios:
 
-| Same key, 20 requests | 20 different keys |
-|---|---|
-| Money moves **once**. The other 19 get the first answer back, byte for byte. The customer pays 25.00, not 500.00. | Money moves **20 times**, because to the server these are 20 different payments. That is why the client has to reuse the key on a retry. |
+- **Retry storm.** The same payment with one idempotency key: the money moves once, every other request gets the stored answer.
+- **No idempotency key.** The same payment with a new key each time: the money moves every time. This is a double charge.
+- **Race for the balance.** Different payments against a balance that covers only four: exactly four go through and the balance never goes below zero.
 
-The demo runs only on your machine: it needs the API, PostgreSQL and the bank simulator from [Running](#running).
+Click any request to see the exact HTTP exchange. Every number on the page comes from the responses; the browser only animates them.
+
+The public copy runs with `PublicDemo:Enabled`, which rate limits each visitor and all of them together, caps amounts and request bodies, maps only the endpoints the page uses and wipes the data every day. Its deployment is [`deploy/compose.yaml`](deploy/compose.yaml). Locally, run the API and open `http://localhost:5253/demo/`.
 
 ## Architecture
 
@@ -76,7 +80,7 @@ A request that moves money writes the ledger entry, the idempotency record and, 
 | Outbox and RabbitMQ (MassTransit) | Done |
 | End-of-day reconciliation | Done |
 | Traces and metrics with OpenTelemetry | Done |
-| Interactive demo page | Done |
+| Interactive 3D demo, public at payment-core.cahitarslan.com | Done |
 
 ## How it works
 
@@ -254,13 +258,15 @@ Tests worth reading first:
 src/
   PaymentCore.Domain          Business rules. No EF Core or ASP.NET dependency.
   PaymentCore.Infrastructure  EF Core, migrations, idempotency, outbox, telemetry.
-  PaymentCore.Api             Minimal API endpoints, use cases, bank client, demo page.
+  PaymentCore.Api             Minimal API endpoints, use cases, bank client, demo page and public demo mode.
   PaymentCore.BankSimulator   A stand-in bank with fault injection.
 tests/
   PaymentCore.UnitTests         Domain rules.
   PaymentCore.IntegrationTests  End-to-end and concurrency tests on real PostgreSQL.
 docs/
   decisions/                  Architecture decision records.
+deploy/
+  compose.yaml                The public demo: API in demo mode and its own PostgreSQL.
 ```
 
 ## License

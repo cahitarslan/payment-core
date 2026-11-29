@@ -1,0 +1,46 @@
+# The public demo: the API in demo mode and its own PostgreSQL, nothing else.
+# Deployed as a Docker Compose resource in Coolify, which assigns the domain to
+# the api service and generates SERVICE_PASSWORD_POSTGRES. To run it locally:
+#   SERVICE_PASSWORD_POSTGRES=local docker compose -f deploy/compose.yaml up --build
+# and open http://localhost:8080/demo/ (add "ports: ['8080:8080']" to api first).
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    environment:
+      ConnectionStrings__Postgres: "Host=postgres;Database=payment_core;Username=payment_core;Password=${SERVICE_PASSWORD_POSTGRES};Maximum Pool Size=40"
+      Database__MigrateOnStartup: "true"
+      Messaging__Transport: InMemory
+      PublicDemo__Enabled: "true"
+      # Traefik appends the visitor's address as the last X-Forwarded-For entry.
+      PublicDemo__ClientIpHeader: X-Forwarded-For
+      Logging__LogLevel__Microsoft.AspNetCore: Warning
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    mem_limit: 384m
+    cpus: 1.0
+    pids_limit: 200
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: payment_core
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
+      POSTGRES_DB: payment_core
+    command: ["postgres", "-c", "max_connections=60", "-c", "shared_buffers=64MB"]
+    volumes:
+      - demo-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payment_core -d payment_core"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
+
+volumes:
+  demo-postgres:
