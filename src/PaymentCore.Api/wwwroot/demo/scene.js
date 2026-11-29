@@ -101,7 +101,7 @@ export function createScene(canvas, overlay, { onSelect, reduceMotion }) {
     const el = document.createElement("div");
     el.className = `scene-label ${className}`;
     overlay.append(el);
-    labels[name] = { el, point };
+    labels[name] = { el, point, w: 0, h: 0, x: NaN, y: NaN };
   };
   label("client", new THREE.Vector3(X.client, 2.55, 0));
   label("gate", new THREE.Vector3(X.gate, 3.5, 0), "gate");
@@ -125,6 +125,7 @@ export function createScene(canvas, overlay, { onSelect, reduceMotion }) {
     membraneMaterial.opacity = mode === "retry" ? 0.14 : 0.03;
     lock.material.opacity = mode === "race" ? 0.9 : 0;
     overlay.dataset.mode = mode;
+    measureAll(); // the lock label only has a size while it is shown
   }
 
   function clear() {
@@ -228,9 +229,22 @@ export function createScene(canvas, overlay, { onSelect, reduceMotion }) {
 
   function setLabels(text) {
     for (const [name, value] of Object.entries(text)) {
-      if (labels[name]) labels[name].el.textContent = value;
+      const label = labels[name];
+      if (!label || label.el.textContent === value) continue;
+      label.el.textContent = value;
+      measure(label);
     }
   }
+
+  // Label sizes are measured when their text, the fonts or the layout change,
+  // never every frame, so moving labels does not force a layout.
+  function measure(label) {
+    label.w = label.el.offsetWidth;
+    label.h = label.el.offsetHeight;
+    label.x = NaN;
+  }
+  const measureAll = () => Object.values(labels).forEach(measure);
+  document.fonts?.ready.then(measureAll);
 
   function select(index) {
     selected = index;
@@ -316,6 +330,7 @@ export function createScene(canvas, overlay, { onSelect, reduceMotion }) {
     view.maxRadius = fit * 1.5;
     view.radius = fit;
     camera.updateProjectionMatrix();
+    measureAll();
   }
 
   function frame() {
@@ -363,10 +378,19 @@ export function createScene(canvas, overlay, { onSelect, reduceMotion }) {
       labels[name].point.y = h + 0.35;
     }
 
-    for (const { el, point } of Object.values(labels)) {
-      projected.copy(point).project(camera);
-      el.style.transform = `translate(-50%, -50%) translate(${((projected.x + 1) / 2) * width}px, ${((1 - projected.y) / 2) * height}px)`;
-      el.hidden = projected.z > 1;
+    for (const label of Object.values(labels)) {
+      projected.copy(label.point).project(camera);
+      // Whole pixels only: text placed on fractional pixels is re-rasterised
+      // every frame and shimmers while the camera moves.
+      const x = Math.round(((projected.x + 1) / 2) * width - label.w / 2);
+      const y = Math.round(((1 - projected.y) / 2) * height - label.h / 2);
+      if (x !== label.x || y !== label.y) {
+        label.el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        label.x = x;
+        label.y = y;
+      }
+      const behind = projected.z > 1;
+      if (label.el.hidden !== behind) label.el.hidden = behind;
     }
 
     renderer.render(scene, camera);
