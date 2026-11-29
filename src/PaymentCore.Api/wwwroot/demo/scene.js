@@ -353,6 +353,10 @@ export function createScene(canvas, overlay, { onSelect, reduceMotion }) {
       target.y + view.radius * Math.sin(view.pitch),
       target.z + view.radius * Math.cos(view.pitch) * Math.cos(view.yaw));
     camera.lookAt(target);
+    // lookAt only turns the camera; the view matrix the labels project with is
+    // otherwise refreshed inside render(), one frame late, and the labels trail
+    // the scene while it is dragged.
+    camera.updateMatrixWorld();
 
     for (const p of packets) {
       const { from, to, t0, dur, arc } = p.leg;
