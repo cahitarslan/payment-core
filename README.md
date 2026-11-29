@@ -40,7 +40,7 @@ Background: [Where payment systems lose money: 9 failure modes, measured](https:
 **Try it: [payment-core.cahitarslan.com](https://payment-core.cahitarslan.com/demo/)**
 
 <p align="center">
-  <img src="docs/assets/demo.png" alt="The demo page after sending the same payment 20 times: money moved once, the other 19 requests got the stored answer" width="800">
+  <a href="https://payment-core.cahitarslan.com/demo/"><img src="docs/assets/demo.gif" alt="Recording of the live demo: the same payment is sent 20 times with one idempotency key; money moves once and the other 19 requests get the stored answer." width="800"></a>
 </p>
 
 The page sends up to 50 real requests at once to the API behind it and shows, in a 3D scene, what the ledger does with them. Three scenarios:

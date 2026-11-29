@@ -40,7 +40,7 @@ Arka plan: [Ödeme sisteminde para nerelerde kaybolur? 9 senaryo, gerçek ölç�
 **Deneyin: [payment-core.cahitarslan.com](https://payment-core.cahitarslan.com/demo/)**
 
 <p align="center">
-  <img src="docs/assets/demo.png" alt="Aynı ödeme 20 kez gönderildikten sonra demo sayfası: para bir kez hareket etti, diğer 19 istek saklanan cevabı aldı" width="800">
+  <a href="https://payment-core.cahitarslan.com/demo/"><img src="docs/assets/demo.tr.gif" alt="Canlı demonun kaydı: aynı ödeme tek idempotency anahtarıyla 20 kez gönderiliyor; para bir kez hareket ediyor, diğer 19 istek saklanan cevabı alıyor." width="800"></a>
 </p>
 
 Sayfa, arkasındaki API'ye aynı anda en fazla 50 gerçek istek gönderir ve defterin bu isteklerle ne yaptığını 3D bir sahnede gösterir. Üç senaryo var:
