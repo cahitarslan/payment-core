@@ -6,9 +6,9 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js";
 
 const COLORS = {
-  ground: 0x070c0d, grid: 0x1f2d31, structure: 0x243a40, edge: 0x5b7d86,
-  packet: 0xe6f0ef, moved: 0x4fd1a5, replayed: 0x8ab4ff, declined: 0xff8a7a, error: 0x6b7f82,
-  key: 0xf5c451, debit: 0xc9d6d4, credit: 0x4fd1a5, payer: 0x8ab4ff, payee: 0x4fd1a5,
+  ground: 0x08120f, grid: 0x1e3029, structure: 0x223a32, edge: 0x4f7466,
+  packet: 0xe8f2ee, moved: 0x3fd49a, replayed: 0x8ab4ff, declined: 0xff8a7a, error: 0x6b7f82,
+  key: 0xf5c451, debit: 0xc9d6d1, credit: 0x3fd49a, payer: 0x8ab4ff, payee: 0x3fd49a,
 };
 
 const X = { client: -6, gate: -0.4, door: 3.4, ledger: 4.9, pillars: 7.9 };
@@ -25,10 +25,10 @@ export function createScene(canvas, overlay, { onSelect, reduceMotion }) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 2, 0.1, 100);
-  const target = new THREE.Vector3(0.5, 0.7, 0);
+  const target = new THREE.Vector3(0.8, 0.7, 0);
   const view = { yaw: -0.22, pitch: 0.5, radius: 23, minRadius: 14, maxRadius: 35 };
 
-  scene.add(new THREE.HemisphereLight(0xdff5ee, 0x0b1214, 1.25));
+  scene.add(new THREE.HemisphereLight(0xdff5ee, 0x0d1a16, 1.25));
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
   sun.position.set(-4, 9, 7);
   scene.add(sun);
