@@ -1,6 +1,28 @@
-# Payment Core
-
 **English** | [Türkçe](README.tr.md)
+
+<p align="center">
+  <img src="docs/assets/banner.png" alt="Payment Core: money that never appears or vanishes. A double-entry ledger where the debits equal the credits." width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/cahitarslan/payment-core/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/cahitarslan/payment-core/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3fd49a?labelColor=0d1a16"></a>
+  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-3fd49a?labelColor=0d1a16&logo=dotnet&logoColor=white">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-17-3fd49a?labelColor=0d1a16&logo=postgresql&logoColor=white">
+  <img alt="RabbitMQ" src="https://img.shields.io/badge/RabbitMQ-MassTransit-3fd49a?labelColor=0d1a16&logo=rabbitmq&logoColor=white">
+  <img alt="OpenTelemetry" src="https://img.shields.io/badge/OpenTelemetry-traces%20%2B%20metrics-3fd49a?labelColor=0d1a16&logo=opentelemetry&logoColor=white">
+</p>
+
+<p align="center">
+  <a href="#live-demo"><b>Live demo</b></a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#running">Run it</a> ·
+  <a href="#tests">Tests</a> ·
+  <a href="https://cahitarslan.com/en/blog/where-payment-systems-lose-money/">Background post</a>
+</p>
+
+# Payment Core
 
 A small payment core that plays by real rules, built with .NET 10 and PostgreSQL. Its purpose is to solve, and prove, the four hardest problems of a system that holds money, in a codebase small enough to read in one sitting:
 
@@ -15,9 +37,31 @@ Background: [Where payment systems lose money: 9 failure modes, measured](https:
 
 ## Live demo
 
-![The demo page after sending the same payment 20 times: money moved once](docs/images/demo.png)
+<p align="center">
+  <img src="docs/assets/demo.gif" alt="The demo page sends the same payment 20 times with one idempotency key: money moves once and the other 19 requests get the stored answer. Then 20 different keys: money moves 20 times." width="800">
+</p>
 
 Run the API and open `http://localhost:5253/demo/`. The page sends 20 real requests at once to the API behind it, first with one idempotency key and then with 20 different ones, and shows how many times the money actually moved. Every number on it comes from the HTTP responses.
+
+| Same key, 20 requests | 20 different keys |
+|---|---|
+| Money moves **once**. The other 19 get the first answer back, byte for byte. The customer pays 25.00, not 500.00. | Money moves **20 times**, because to the server these are 20 different payments. That is why the client has to reuse the key on a retry. |
+
+The demo runs only on your machine: it needs the API, PostgreSQL and the bank simulator from [Running](#running).
+
+## Architecture
+
+```mermaid
+flowchart TB
+    client([Client / demo page]) -- "HTTP + Idempotency-Key" --> api[API endpoints]
+    api -- "one transaction:<br>ledger entry, idempotency record,<br>outbox message" --> pg[(PostgreSQL)]
+    pg -- "outbox dispatcher" --> mq[[RabbitMQ]]
+    mq --> consumer[Payout consumer]
+    consumer -- "transfer<br>reference = payout id" --> bank[Bank simulator]
+    consumer -- "second transaction:<br>settle or return" --> pg
+```
+
+A request that moves money writes the ledger entry, the idempotency record and, for a payout, the outbox message in one database transaction. Everything that can fail outside the database (the broker, the bank) happens after that transaction, and is safe to retry.
 
 ## Status
 
@@ -77,6 +121,25 @@ A payout sends money to a bank account, and the bank is the one part of the syst
 1. `POST /accounts/{id}/payouts` moves the money from the wallet to a clearing account, writes a message to the outbox in the same transaction, and returns `202 Accepted`.
 2. A background dispatcher publishes the message to RabbitMQ. A consumer calls the bank with the payout id as the transfer reference.
 3. The bank's answer is recorded in a second transaction: the money leaves the platform, or goes back to the wallet.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant A as API
+    participant DB as PostgreSQL
+    participant Q as RabbitMQ
+    participant B as Bank simulator
+    C->>A: POST /accounts/{id}/payouts (Idempotency-Key)
+    A->>DB: BEGIN · wallet → payout clearing · outbox message · COMMIT
+    A-->>C: 202 Accepted
+    A->>DB: outbox dispatcher picks up the message
+    A->>Q: publish PayoutRequested
+    Q->>A: consumer receives the message
+    A->>B: transfer (reference = payout id), retries + circuit breaker
+    B-->>A: booked or refused
+    A->>DB: BEGIN · clearing → bank, or back to wallet · COMMIT
+```
 
 The bank call goes through a retry policy with exponential backoff and jitter, per-attempt and total timeouts, and a circuit breaker. Retrying a transfer is safe because the bank treats the reference as an idempotency key. The worst case, where the bank moves the money and then fails to answer, has its own test.
 

@@ -1,6 +1,28 @@
-# Payment Core
-
 [English](README.md) | **Türkçe**
+
+<p align="center">
+  <img src="docs/assets/banner.tr.png" alt="Payment Core: para yoktan var olmaz, yok da olmaz. Borç toplamının alacak toplamına eşit olduğu çift taraflı defter." width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/cahitarslan/payment-core/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/cahitarslan/payment-core/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="Lisans: MIT" src="https://img.shields.io/badge/lisans-MIT-3fd49a?labelColor=0d1a16"></a>
+  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-3fd49a?labelColor=0d1a16&logo=dotnet&logoColor=white">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-17-3fd49a?labelColor=0d1a16&logo=postgresql&logoColor=white">
+  <img alt="RabbitMQ" src="https://img.shields.io/badge/RabbitMQ-MassTransit-3fd49a?labelColor=0d1a16&logo=rabbitmq&logoColor=white">
+  <img alt="OpenTelemetry" src="https://img.shields.io/badge/OpenTelemetry-iz%20%2B%20metrik-3fd49a?labelColor=0d1a16&logo=opentelemetry&logoColor=white">
+</p>
+
+<p align="center">
+  <a href="#canlı-demo"><b>Canlı demo</b></a> ·
+  <a href="#mimari">Mimari</a> ·
+  <a href="#nasıl-çalışır">Nasıl çalışır</a> ·
+  <a href="#çalıştırma">Çalıştırma</a> ·
+  <a href="#testler">Testler</a> ·
+  <a href="https://cahitarslan.com/blog/odeme-sisteminde-para-nerede-kaybolur/">Arka plan yazısı</a>
+</p>
+
+# Payment Core
 
 Küçük ama gerçek kurallarla çalışan bir ödeme çekirdeği. .NET 10 ve PostgreSQL ile yazıldı. Amacı, para tutan bir sistemin en zor dört problemini küçük ve okunabilir bir kod tabanında çözüp kanıtlamak:
 
@@ -15,9 +37,31 @@ Arka plan: [Ödeme sisteminde para nerelerde kaybolur? 9 senaryo, gerçek ölç�
 
 ## Canlı demo
 
-![Aynı ödeme 20 kez gönderildikten sonra demo sayfası: para bir kez hareket etti](docs/images/demo.png)
+<p align="center">
+  <img src="docs/assets/demo.tr.gif" alt="Demo sayfası aynı ödemeyi tek bir tekrar koruma anahtarıyla 20 kez gönderiyor: para bir kez hareket ediyor, diğer 19 istek saklanan cevabı alıyor. Sonra 20 ayrı anahtar: para 20 kez hareket ediyor." width="800">
+</p>
 
 API'yi çalıştırıp `http://localhost:5253/demo/` adresini açın. Sayfa, arkasındaki API'ye aynı anda 20 gerçek istek gönderir. Önce tek bir anahtarla, sonra 20 ayrı anahtarla dener ve paranın gerçekte kaç kez hareket ettiğini gösterir. Sayfadaki her rakam HTTP cevaplarından gelir. Sayfanın Türkçesi sağ üstteki düğmeyle açılır.
+
+| Tek anahtar, 20 istek | 20 ayrı anahtar |
+|---|---|
+| Para **bir kez** hareket eder. Diğer 19 istek ilk cevabı bayt bayt aynı şekilde alır. Müşteri 500,00 TL değil 25,00 TL öder. | Para **20 kez** hareket eder, çünkü sunucu için bunlar 20 ayrı ödemedir. İstemcinin tekrar denemede aynı anahtarı kullanması bu yüzden şart. |
+
+Demo yalnızca kendi bilgisayarınızda çalışır: [Çalıştırma](#çalıştırma) bölümündeki API, PostgreSQL ve banka simülatörü gerekir.
+
+## Mimari
+
+```mermaid
+flowchart TB
+    client([İstemci / demo sayfası]) -- "HTTP + Idempotency-Key" --> api[API uçları]
+    api -- "tek işlem:<br>defter kaydı, tekrar koruma kaydı,<br>outbox mesajı" --> pg[(PostgreSQL)]
+    pg -- "outbox yayıncısı" --> mq[[RabbitMQ]]
+    mq --> consumer[Para çekme tüketicisi]
+    consumer -- "havale<br>referans = para çekme kimliği" --> bank[Banka simülatörü]
+    consumer -- "ikinci işlem:<br>sonuçlandır ya da geri ver" --> pg
+```
+
+Para hareket ettiren bir istek; defter kaydını, tekrar koruma kaydını ve para çekmede outbox mesajını tek bir veritabanı işleminde yazar. Veritabanı dışında bozulabilecek her şey (mesaj kuyruğu, banka) o işlemden sonra gelir ve güvenle yeniden denenebilir.
 
 ## Durum
 
@@ -77,6 +121,25 @@ Para çekme, parayı bir banka hesabına gönderir. Banka, sistemin veritabanı 
 1. `POST /accounts/{id}/payouts` parayı cüzdandan ara hesaba alır, aynı işlemde outbox tablosuna bir mesaj yazar ve `202 Accepted` döner.
 2. Arka plandaki bir servis mesajı RabbitMQ'ya yayınlar. Mesajı alan tüketici, para çekme kimliğini havale referansı olarak kullanıp bankayı çağırır.
 3. Bankanın cevabı ikinci bir işlemde kaydedilir: para ya platformdan çıkar ya da cüzdana geri döner.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as İstemci
+    participant A as API
+    participant DB as PostgreSQL
+    participant Q as RabbitMQ
+    participant B as Banka simülatörü
+    C->>A: POST /accounts/{id}/payouts (Idempotency-Key)
+    A->>DB: BEGIN · cüzdan → ara hesap · outbox mesajı · COMMIT
+    A-->>C: 202 Accepted
+    A->>DB: outbox yayıncısı mesajı alır
+    A->>Q: PayoutRequested yayınlanır
+    Q->>A: tüketici mesajı alır
+    A->>B: havale (referans = para çekme kimliği), yeniden deneme + devre kesici
+    B-->>A: kaydedildi ya da reddedildi
+    A->>DB: BEGIN · ara hesap → banka, ya da cüzdana geri · COMMIT
+```
 
 Banka çağrısı; artan bekleme süreli ve rastgele sapmalı yeniden deneme, deneme başına ve toplam zaman aşımı, bir de devre kesiciden geçer. Havaleyi yeniden denemek güvenlidir, çünkü banka referansı tekrar koruma anahtarı olarak kullanır. En kötü durumun, yani bankanın parayı gönderip cevap verememesinin ayrı bir testi var.
 
