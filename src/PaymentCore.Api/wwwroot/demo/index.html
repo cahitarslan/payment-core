@@ -3,283 +3,95 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#12100e">
-<title>Payment Core live demo</title>
+<meta name="theme-color" content="#0b1214">
+<meta name="description" content="Send real concurrent requests to a payment API and watch idempotency keys and row locks keep the ledger right.">
+<title>Payment Core · live demo</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --surface: #12100e; --raised: #1c1916; --sunken: #0b0a08;
-    --line: #2f2a26; --line-strong: #71675f;
-    --ink: #f3eee8; --muted: #aba197;
-    --copper: #e8894b; --copper-hover: #f29c62; --on-copper: #1a0d05;
-    --patina: #6cc0ae; --danger: #f08fae;
-    --ease: cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--surface); color: var(--ink); font: 16px/26px Geist, system-ui, sans-serif; }
-  main { max-width: 1080px; margin: 0 auto; padding: 48px 24px 64px; }
-  .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 32px; }
-  .eyebrow { font: 500 12px/16px "Geist Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 12px; }
-  .speed { display: inline-flex; flex-direction: column; gap: 3px; }
-  .speed i { display: block; height: 4px; width: 28px; background: var(--copper); clip-path: polygon(0 50%, 100% 0, 100% 100%); }
-  .speed i + i { margin-left: 8px; width: 20px; }
-  h1 { font: 800 52px/56px "Bricolage Grotesque", Georgia, serif; letter-spacing: -.03em; margin: 16px 0; max-width: 16ch; }
-  h1 em { font-style: normal; color: var(--copper); }
-  .lead { color: var(--muted); font-size: 18px; line-height: 30px; max-width: 62ch; margin: 0 0 32px; }
-  .lang { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
-  .lang button { background: none; border: 0; color: var(--muted); font: 500 12px/16px "Geist Mono", monospace; padding: 8px 14px; cursor: pointer; }
-  .lang button[aria-pressed="true"] { background: var(--raised); color: var(--ink); }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
-  .btn { font: 550 14px/20px Geist, sans-serif; padding: 12px 18px; border-radius: 8px; border: 1px solid var(--line-strong); background: transparent; color: var(--ink); cursor: pointer; transition: background 140ms var(--ease), border-color 140ms var(--ease); }
-  .btn:hover:not(:disabled) { border-color: var(--ink); }
-  .btn.primary { background: var(--copper); border-color: var(--copper); color: var(--on-copper); }
-  .btn.primary:hover:not(:disabled) { background: var(--copper-hover); border-color: var(--copper-hover); }
-  .btn:disabled { opacity: .45; cursor: default; }
-  .btn:focus-visible, .lang button:focus-visible { outline: 2px solid #8db8e3; outline-offset: 2px; }
-  .stage { border: 1px solid var(--line); border-radius: 12px; background: var(--sunken); overflow: hidden; }
-  canvas { display: block; width: 100%; height: 360px; }
-  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 16px 0 24px; }
-  .stat { border: 1px solid var(--line); border-radius: 12px; background: var(--raised); padding: 16px; }
-  .stat b { display: block; font: 800 32px/36px "Bricolage Grotesque", Georgia, serif; letter-spacing: -.02em; }
-  .stat span { font: 500 12px/16px "Geist Mono", monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-  .stat.moved b { color: var(--copper); }
-  .stat.replayed b { color: var(--patina); }
-  .verdict { min-height: 60px; font-size: 18px; line-height: 30px; margin: 0 0 24px; max-width: 70ch; }
-  .log { border: 1px solid var(--line); border-radius: 12px; background: var(--raised); font: 14px/22px "Geist Mono", monospace; padding: 12px 16px; max-height: 250px; overflow: auto; color: var(--muted); }
-  .log div { display: grid; grid-template-columns: 3ch 5ch 1fr 1fr; gap: 16px; white-space: nowrap; }
-  .log .moved { color: var(--copper); } .log .replayed { color: var(--patina); } .log .declined { color: var(--danger); }
-  .note { color: var(--muted); font-size: 14px; line-height: 20px; margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px; }
-  .note a { color: var(--patina); }
-  .error { color: var(--danger); }
-  @media (max-width: 760px) { h1 { font-size: 36px; line-height: 42px; } .stats { grid-template-columns: repeat(2, 1fr); } .stat:first-child { grid-column: span 2; } canvas { height: 300px; } }
-  @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
-</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="demo.css">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js" crossorigin>
+<script type="module" src="app.js"></script>
 </head>
 <body>
+<header class="bar">
+  <a class="brand" href="https://github.com/cahitarslan/payment-core">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4fd1a5"/><path d="M8 10h16M16 10v13" fill="none" stroke="#06140f" stroke-width="3" stroke-linecap="round"/><rect x="8" y="15" width="5" height="5" rx="1.5" fill="#06140f"/><rect x="19" y="15" width="5" height="5" rx="1.5" fill="#06140f"/></svg>
+    <span>Payment Core</span>
+  </a>
+  <span class="tag" data-t="tag"></span>
+  <div class="spacer"></div>
+  <div class="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="en">EN</button><button type="button" data-lang="tr">TR</button>
+  </div>
+</header>
+
 <main>
-  <div class="top">
-    <div class="eyebrow"><span class="speed" aria-hidden="true"><i></i><i></i></span><span data-t="eyebrow"></span></div>
-    <div class="lang" role="group" aria-label="Language">
-      <button type="button" data-lang="en">EN</button><button type="button" data-lang="tr">TR</button>
+  <section class="intro">
+    <h1 id="title"></h1>
+    <p class="lead" data-t="lead"></p>
+  </section>
+
+  <section class="bench">
+    <div class="stage" id="stage">
+      <canvas id="scene" aria-label="3D view of the requests travelling from the customer app through the idempotency gate to the ledger"></canvas>
+      <div class="labels" id="labels" aria-hidden="true"></div>
+      <p class="hint" data-t="hint"></p>
+      <p class="no-webgl-note" id="noWebgl" data-t="noWebgl" hidden></p>
     </div>
-  </div>
-  <h1 data-t="title"></h1>
-  <p class="lead" data-t="lead"></p>
 
-  <div class="actions">
-    <button class="btn primary" id="same" type="button" data-t="btnSame"></button>
-    <button class="btn" id="different" type="button" data-t="btnDifferent"></button>
-    <button class="btn" id="reset" type="button" data-t="btnReset"></button>
-  </div>
+    <aside class="controls">
+      <fieldset>
+        <legend data-t="scenarioLabel"></legend>
+        <label class="scenario"><input type="radio" name="mode" value="retry" checked><b></b><span></span><small></small></label>
+        <label class="scenario"><input type="radio" name="mode" value="nokey"><b></b><span></span><small></small></label>
+        <label class="scenario"><input type="radio" name="mode" value="race"><b></b><span></span><small></small></label>
+      </fieldset>
+      <div class="count">
+        <label for="count" data-t="countLabel"></label>
+        <output id="countValue" for="count"></output>
+        <input id="count" type="range" min="5" max="50" step="5" value="20">
+      </div>
+      <button class="send" id="send" type="button"></button>
+    </aside>
+  </section>
 
-  <div class="stage"><canvas id="scene" role="img" aria-label="Animation of 20 payment requests"></canvas></div>
+  <section class="stats" aria-live="polite">
+    <div class="stat"><b id="s-sent">0</b><span id="l-sent"></span></div>
+    <div class="stat moved"><b id="s-moved">0</b><span id="l-moved"></span></div>
+    <div class="stat replayed"><b id="s-replayed">0</b><span id="l-replayed"></span></div>
+    <div class="stat declined"><b id="s-declined">0</b><span id="l-declined"></span></div>
+    <div class="stat"><b id="s-payer">-</b><span id="l-payer"></span></div>
+    <div class="stat"><b id="s-payee">-</b><span id="l-payee"></span></div>
+  </section>
 
-  <div class="stats">
-    <div class="stat"><b id="sSent">0</b><span data-t="sSent"></span></div>
-    <div class="stat moved"><b id="sMoved">0</b><span data-t="sMoved"></span></div>
-    <div class="stat replayed"><b id="sReplayed">0</b><span data-t="sReplayed"></span></div>
-    <div class="stat"><b id="sPayer">-</b><span data-t="sPayer"></span></div>
-    <div class="stat"><b id="sPayee">-</b><span data-t="sPayee"></span></div>
-  </div>
+  <p class="message" id="message" aria-live="polite"></p>
 
-  <p class="verdict" id="verdict" aria-live="polite"></p>
-  <div class="log" id="log" aria-label="Responses"></div>
-  <p class="note" data-t="note"></p>
+  <section class="detail">
+    <div class="panel">
+      <h2 id="logTitle"></h2>
+      <div class="log-head" id="logHead"></div>
+      <div class="log" id="log"></div>
+    </div>
+    <div class="panel">
+      <h2 id="inspectorTitle"></h2>
+      <pre class="inspector" id="inspector" tabindex="0"></pre>
+    </div>
+  </section>
+
+  <section class="how-wrap">
+    <h2 id="howTitle"></h2>
+    <div class="how" id="how"></div>
+  </section>
 </main>
 
-<script>
-"use strict";
-// Every number on this page comes from real HTTP responses of the API that
-// serves it. Nothing is simulated in the browser except the motion of the dots.
-
-const TEXT = {
-  en: {
-    eyebrow: "Payment Core · live demo",
-    title: "The same payment arrives <em>20 times</em>",
-    lead: "A customer taps Pay, the network stalls, the app retries. The server now sees the same request again and again. This page sends 20 real requests at once to the API behind it and shows how many times the money actually moves.",
-    btnSame: "Send 20 with one key", btnDifferent: "Send 20 with different keys", btnReset: "New wallets",
-    sSent: "Requests sent", sMoved: "Times money moved", sReplayed: "Stored answers", sPayer: "Customer balance", sPayee: "Shop balance",
-    client: "Customer app", gate: "Idempotency key", ledger: "Ledger", clientShort: "App", gateShort: "Key",
-    ready: "Two wallets are ready. The customer has 1,000.00 TRY and each payment is 25.00 TRY.",
-    preparing: "Opening two wallets and depositing 1,000.00 TRY...",
-    running: "Sending 20 requests at the same moment...",
-    sameDone: (m, r) => `20 requests, money moved ${m} time${m === 1 ? "" : "s"}. The other ${r} got the stored answer of the first one, byte for byte. The customer paid 25.00 TRY, not 500.00.`,
-    diffDone: (m, d) => `Without a shared key the server has no way to know these are the same payment: money moved ${m} times${d ? ` and ${d} were declined for lack of funds` : ""}. This is what a double charge looks like.`,
-    failed: "The API did not answer. Is it running with a database?",
-    note: "The requests go to POST /payments of this same server; the header Idempotent-Replayed marks a stored answer. How it works and why: <a href=\"https://github.com/cahitarslan/payment-core\">github.com/cahitarslan/payment-core</a>",
-    moved: "moved", replayed: "replayed", declined: "declined", error: "error",
-  },
-  tr: {
-    eyebrow: "Payment Core · canlı demo",
-    title: "Aynı ödeme <em>20 kez</em> gelirse",
-    lead: "Müşteri Öde'ye basar, bağlantı takılır, uygulama yeniden dener. Sunucu aynı isteği tekrar tekrar görür. Bu sayfa, arkasındaki API'ye aynı anda 20 gerçek istek gönderir ve paranın gerçekte kaç kez hareket ettiğini gösterir.",
-    btnSame: "Tek anahtarla 20 gönder", btnDifferent: "Ayrı anahtarlarla 20 gönder", btnReset: "Yeni cüzdanlar",
-    sSent: "Gönderilen istek", sMoved: "Para hareketi", sReplayed: "Saklanan cevap", sPayer: "Müşteri bakiyesi", sPayee: "Mağaza bakiyesi",
-    client: "Müşteri uygulaması", gate: "Idempotency anahtarı", ledger: "Defter", clientShort: "Müşteri", gateShort: "Anahtar",
-    ready: "İki cüzdan hazır. Müşteride 1.000,00 TL var, her ödeme 25,00 TL.",
-    preparing: "İki cüzdan açılıyor ve 1.000,00 TL yatırılıyor...",
-    running: "20 istek aynı anda gönderiliyor...",
-    sameDone: (m, r) => `20 istek geldi, para ${m} kez hareket etti. Diğer ${r} istek, ilkinin saklanan cevabını bayt bayt aynı şekilde aldı. Müşteri 500,00 TL değil 25,00 TL ödedi.`,
-    diffDone: (m, d) => `Ortak anahtar olmayınca sunucu bunların aynı ödeme olduğunu bilemez: para ${m} kez hareket etti${d ? `, ${d} istek bakiye yetmediği için reddedildi` : ""}. Çift çekim tam olarak böyle görünür.`,
-    failed: "API cevap vermedi. Veritabanıyla birlikte çalışıyor mu?",
-    note: "İstekler bu sunucunun POST /payments ucuna gider; saklanan cevabı Idempotent-Replayed başlığı gösterir. Nasıl çalıştığı ve nedenleri: <a href=\"https://github.com/cahitarslan/payment-core\">github.com/cahitarslan/payment-core</a>",
-    moved: "hareket", replayed: "saklanan", declined: "reddedildi", error: "hata",
-  },
-};
-
-const COUNT = 20, PRICE = 2500, FUNDS = 100000;
-const COLOR = { ink: "#f3eee8", muted: "#aba197", line: "#2f2a26", copper: "#e8894b", patina: "#6cc0ae", danger: "#f08fae", raised: "#1c1916" };
-const $ = id => document.getElementById(id);
-let lang = (navigator.language || "en").toLowerCase().startsWith("tr") ? "tr" : "en";
-let t = TEXT[lang];
-let wallets = null, busy = false, verdict = { key: "preparing", args: [] };
-let dots = [];
-const tally = { sent: 0, moved: 0, replayed: 0, declined: 0 };
-
-function money(minor) {
-  if (minor == null) return "-";
-  return new Intl.NumberFormat(lang === "tr" ? "tr-TR" : "en-US", { minimumFractionDigits: 2 }).format(minor / 100);
-}
-
-function render() {
-  t = TEXT[lang];
-  document.documentElement.lang = lang;
-  document.querySelectorAll("[data-t]").forEach(el => { el.innerHTML = t[el.dataset.t]; });
-  document.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
-  $("sSent").textContent = tally.sent;
-  $("sMoved").textContent = tally.moved;
-  $("sReplayed").textContent = tally.replayed;
-  $("sPayer").textContent = money(wallets?.payer.balance);
-  $("sPayee").textContent = money(wallets?.payee.balance);
-  const v = t[verdict.key];
-  $("verdict").textContent = typeof v === "function" ? v(...verdict.args) : v;
-  $("verdict").classList.toggle("error", verdict.key === "failed");
-  ["same", "different", "reset"].forEach(id => { $(id).disabled = busy || (!wallets && id !== "reset"); });
-}
-
-async function api(method, path, body, key) {
-  const headers = { "Content-Type": "application/json" };
-  if (key) headers["Idempotency-Key"] = key;
-  const response = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
-  return { status: response.status, replayed: response.headers.get("Idempotent-Replayed") === "true", json: await response.json() };
-}
-
-async function prepare() {
-  busy = true; wallets = null; dots = [];
-  Object.assign(tally, { sent: 0, moved: 0, replayed: 0, declined: 0 });
-  $("log").replaceChildren();
-  verdict = { key: "preparing", args: [] }; render();
-  try {
-    const id = crypto.randomUUID().slice(0, 8);
-    const payer = (await api("POST", "/accounts", { code: `demo-customer-${id}`, currency: "TRY" })).json;
-    const payee = (await api("POST", "/accounts", { code: `demo-shop-${id}`, currency: "TRY" })).json;
-    const funded = (await api("POST", `/accounts/${payer.id}/deposits`, { amount: FUNDS, currency: "TRY" }, crypto.randomUUID())).json;
-    wallets = { payer: funded, payee };
-    verdict = { key: "ready", args: [] };
-  } catch { verdict = { key: "failed", args: [] }; }
-  busy = false; render();
-}
-
-async function run(sameKey) {
-  if (busy || !wallets) return;
-  busy = true; verdict = { key: "running", args: [] };
-  $("log").replaceChildren();
-  const shared = crypto.randomUUID();
-  const body = { payerAccountId: wallets.payer.id, payeeAccountId: wallets.payee.id, amount: PRICE, currency: "TRY", description: "demo order" };
-  const start = performance.now();
-  dots = Array.from({ length: COUNT }, (_, i) => ({ i, start: start + i * 18, outcome: null, settledAt: 0 }));
-  Object.assign(tally, { sent: COUNT, moved: 0, replayed: 0, declined: 0 }); render();
-
-  await Promise.all(dots.map(async dot => {
-    let outcome = "error", detail = "";
-    try {
-      const r = await api("POST", "/payments", body, sameKey ? shared : crypto.randomUUID());
-      outcome = r.replayed ? "replayed" : r.json.status === "captured" ? "moved" : r.json.status === "declined" ? "declined" : "error";
-      detail = `${r.status}  ${(r.json.id || r.json.code || "").slice(-12)}`;
-    } catch { /* outcome stays "error" */ }
-    // Let the dot reach the gate before it reacts, however fast the server was.
-    await new Promise(done => setTimeout(done, Math.max(0, dot.start + 620 - performance.now())));
-    dot.outcome = outcome; dot.settledAt = performance.now();
-    if (outcome in tally) tally[outcome]++;
-    const row = document.createElement("div");
-    row.className = outcome;
-    row.innerHTML = `<span>${String(dot.i + 1).padStart(2, "0")}</span><span></span><span></span><span></span>`;
-    row.children[1].textContent = detail.split("  ")[0];
-    row.children[2].textContent = t[outcome];
-    row.children[3].textContent = detail.split("  ")[1] || "";
-    $("log").append(row);
-    render();
-  }));
-
-  try {
-    wallets.payer = (await api("GET", `/accounts/${wallets.payer.id}`)).json;
-    wallets.payee = (await api("GET", `/accounts/${wallets.payee.id}`)).json;
-    verdict = sameKey ? { key: "sameDone", args: [tally.moved, tally.replayed] } : { key: "diffDone", args: [tally.moved, tally.declined] };
-  } catch { verdict = { key: "failed", args: [] }; }
-  busy = false; render();
-}
-
-// ---- drawing -------------------------------------------------------------
-
-const canvas = $("scene"), ctx = canvas.getContext("2d");
-const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
-
-function draw(now) {
-  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
-  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-
-  const left = Math.max(70, w * 0.1), gate = w * 0.5, right = w - Math.max(70, w * 0.1), top = 56, bottom = h - 32;
-  const rowY = i => top + 12 + (i + 0.5) * ((bottom - top - 24) / COUNT);
-
-  const narrow = w < 520;
-  ctx.font = '500 12px "Geist Mono", ui-monospace, monospace'; ctx.textAlign = "center"; ctx.fillStyle = COLOR.muted;
-  [[left, narrow ? t.clientShort : t.client], [gate, narrow ? t.gateShort : t.gate], [right, t.ledger]].forEach(([x, label]) => ctx.fillText(label.toUpperCase(), x, 30));
-
-  // The three stations: client column, key gate, ledger.
-  ctx.strokeStyle = COLOR.line; ctx.lineWidth = 1;
-  for (let i = 0; i < COUNT; i++) { ctx.beginPath(); ctx.moveTo(left, rowY(i)); ctx.lineTo(gate, rowY(i)); ctx.stroke(); }
-  const movedCount = dots.filter(d => d.outcome === "moved").length;
-  ctx.fillStyle = COLOR.raised; ctx.strokeStyle = movedCount ? COLOR.copper : COLOR.line;
-  roundRect(gate - 7, top, 14, bottom - top, 7); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = COLOR.line; roundRect(right - 44, top, 88, bottom - top, 12); ctx.fill(); ctx.stroke();
-
-  // Ledger rows: one bar per time the money really moved.
-  let slot = 0;
-  for (const dot of dots) {
-    if (dot.outcome !== "moved") continue;
-    const p = reduceMotion ? 1 : ease((now - dot.settledAt - 380) / 220);
-    if (p > 0) { ctx.globalAlpha = p; ctx.fillStyle = COLOR.copper; roundRect(right - 32, top + 12 + slot * 13, 64 * p, 8, 3); ctx.fill(); ctx.globalAlpha = 1; }
-    slot++;
-  }
-
-  for (const dot of dots) {
-    const y = rowY(dot.i);
-    let x, color = COLOR.ink, radius = 4.5;
-    if (!dot.outcome) {
-      x = left + (gate - 10 - left) * (reduceMotion ? 1 : ease((now - dot.start) / 600));
-    } else {
-      const p = reduceMotion ? 1 : ease((now - dot.settledAt) / 420);
-      if (dot.outcome === "moved") { x = gate + (right - 58 - gate) * p; color = COLOR.copper; radius = 5.5; }
-      else if (dot.outcome === "replayed") { x = gate - 10 - (gate - 10 - left) * p; color = COLOR.patina; }
-      else { x = gate - 10; color = COLOR.danger; }
-    }
-    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
-  }
-  requestAnimationFrame(draw);
-}
-
-function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
-
-document.querySelectorAll("[data-lang]").forEach(b => b.addEventListener("click", () => { lang = b.dataset.lang; render(); }));
-$("same").addEventListener("click", () => run(true));
-$("different").addEventListener("click", () => run(false));
-$("reset").addEventListener("click", prepare);
-render(); requestAnimationFrame(draw); prepare();
-</script>
+<footer>
+  <p data-t="footer"></p>
+  <p class="links">
+    <a id="footerRepo" href="https://github.com/cahitarslan/payment-core"></a>
+    <a id="footerLicense" href="https://github.com/cahitarslan/payment-core/blob/main/LICENSE"></a>
+  </p>
+</footer>
 </body>
 </html>
