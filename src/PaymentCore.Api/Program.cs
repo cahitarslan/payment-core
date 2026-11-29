@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PaymentCore.Api.Accounts;
 using PaymentCore.Api.Bank;
 using PaymentCore.Api.Common;
+using PaymentCore.Api.Demo;
 using PaymentCore.Api.Payments;
 using PaymentCore.Api.Payouts;
 using PaymentCore.Api.Reconciliation;
@@ -26,6 +27,7 @@ builder.Services.ConfigureHttpJsonOptions(options => ApiJson.Configure(options.S
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddHealthChecks().AddDbContextCheck<PaymentCoreDbContext>();
+var publicDemo = builder.Services.AddPublicDemo(builder.Configuration);
 
 var app = builder.Build();
 
@@ -38,15 +40,42 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     await scope.ServiceProvider.GetRequiredService<PaymentCoreDbContext>().Database.MigrateAsync();
 }
 
+if (publicDemo.Enabled)
+{
+    app.UseDemoSecurityHeaders();
+}
+
 // The interactive demo at /demo/ is a static page that calls the endpoints below.
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
+if (publicDemo.Enabled)
+{
+    app.UseDemoRequestLimits(publicDemo);
+}
+
 app.MapHealthChecks("/health");
-app.MapAccountEndpoints();
-app.MapPaymentEndpoints();
-app.MapPayoutEndpoints();
-app.MapReconciliationEndpoints();
+
+var api = app.MapGroup("");
+if (publicDemo.Enabled)
+{
+    api.WithDemoAmountLimit(publicDemo);
+}
+
+api.MapAccountEndpoints();
+api.MapPaymentEndpoints();
+
+if (publicDemo.Enabled)
+{
+    // Anonymous visitors get only what the demo page uses. Payouts and
+    // reconciliation need the bank simulator; run them locally.
+    app.MapGet("/", () => Results.Redirect("/demo/")).ExcludeFromDescription();
+}
+else
+{
+    api.MapPayoutEndpoints();
+    api.MapReconciliationEndpoints();
+}
 
 await app.RunAsync();
 

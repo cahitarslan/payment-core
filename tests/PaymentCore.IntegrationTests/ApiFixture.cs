@@ -43,6 +43,11 @@ public class ApiFixture : IAsyncLifetime
     /// <summary>Calls the circuit breaker must see before it may open. High by default so fault tests do not trip it.</summary>
     protected virtual int CircuitMinimumThroughput => 1_000;
 
+    /// <summary>Extra host settings for fixtures that test a differently configured API.</summary>
+    protected virtual void ConfigureHost(IWebHostBuilder builder)
+    {
+    }
+
     public async Task InitializeAsync()
     {
         _adminConnectionString = Environment.GetEnvironmentVariable(ServerVariable) ?? await StartContainerAsync();
@@ -60,7 +65,7 @@ public class ApiFixture : IAsyncLifetime
         _bankFactory = new WebApplicationFactory<Bank>();
         _ = _bankFactory.Server;
 
-        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => ConfigureHost(builder
             .UseSetting("ConnectionStrings:Postgres", connectionString)
             .UseSetting("Database:MigrateOnStartup", "true")
             .UseSetting("Messaging:Transport", "InMemory")
@@ -71,8 +76,8 @@ public class ApiFixture : IAsyncLifetime
             .UseSetting("Bank:CircuitMinimumThroughput", CircuitMinimumThroughput.ToString(System.Globalization.CultureInfo.InvariantCulture))
             .ConfigureTestServices(services => services
                 .AddHttpClient<BankClient>()
-                .ConfigurePrimaryHttpMessageHandler(() => _bankFactory.Server.CreateHandler())));
-        Client = _factory.CreateClient();
+                .ConfigurePrimaryHttpMessageHandler(() => _bankFactory.Server.CreateHandler()))));
+        Client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
     }
 
     public async Task DisposeAsync()
