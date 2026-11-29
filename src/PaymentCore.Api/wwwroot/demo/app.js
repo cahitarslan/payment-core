@@ -14,6 +14,7 @@ const state = {
   lang: localStorage.getItem("pc-lang") ?? ((navigator.language || "en").toLowerCase().startsWith("tr") ? "tr" : "en"),
   mode: "retry",
   count: 20,
+  speed: Number(localStorage.getItem("pc-speed")) || 1,
   busy: false,
   wallets: null,
   exchanges: [],
@@ -75,6 +76,8 @@ function render() {
   $("count").value = state.count;
   $("count").disabled = state.busy;
   $("countValue").textContent = state.count;
+  $("speed").value = state.speed;
+  $("speedValue").textContent = `${state.speed.toLocaleString(state.lang === "tr" ? "tr-TR" : "en-US")}x`;
   $("send").textContent = state.busy ? text.busy : text.send(state.count);
   $("send").disabled = state.busy;
 
@@ -203,7 +206,7 @@ async function run() {
         exchange = { method: "POST", path: "/payments", headers: {}, body, status: 0, json: null, text: "network error", ms: 0, outcome: "error" };
       }
       // Hold the result until the packet reaches its stop, however fast the server was.
-      const wait = launchedAt + (reduceMotion ? 0 : 680 + i * 16) - performance.now();
+      const wait = launchedAt + (reduceMotion ? 0 : (680 + i * 16) / state.speed) - performance.now();
       if (wait > 0) await new Promise(done => setTimeout(done, wait));
       state.exchanges[i] = exchange;
       scene?.settle(i, exchange.outcome);
@@ -239,6 +242,12 @@ document.querySelectorAll("input[name=mode]").forEach(input => input.addEventLis
   render();
 }));
 $("count").addEventListener("input", e => { state.count = Number(e.target.value); render(); });
+$("speed").addEventListener("input", e => {
+  state.speed = Number(e.target.value);
+  localStorage.setItem("pc-speed", String(state.speed));
+  scene?.setSpeed(state.speed);
+  render();
+});
 $("send").addEventListener("click", run);
 
 render();
@@ -249,6 +258,7 @@ try {
   const { createScene } = await import("./scene.js");
   scene = createScene($("scene"), $("labels"), { onSelect: select, reduceMotion });
   scene.setMode(state.mode);
+  scene.setSpeed(state.speed);
   render();
 } catch {
   $("stage").classList.add("no-webgl");

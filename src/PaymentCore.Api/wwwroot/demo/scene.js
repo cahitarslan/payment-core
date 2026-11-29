@@ -113,7 +113,15 @@ export function createScene(canvas, overlay, { onSelect, reduceMotion }) {
   let mode = "retry", packets = [], slabs = [], selected = -1, storedPulse = 0;
   const packetGroup = new THREE.Group(), slabGroup = new THREE.Group();
   scene.add(packetGroup, slabGroup);
-  const now = () => performance.now();
+  // Animations run on their own clock, so the speed slider can slow down or
+  // speed up everything at once, including what is already in motion.
+  let clock = 0, lastReal = performance.now(), speed = 1;
+  const now = () => clock;
+  function tick() {
+    const real = performance.now();
+    clock += (real - lastReal) * speed;
+    lastReal = real;
+  }
   const motion = ms => (reduceMotion ? 0 : ms);
 
   function laneZ(i, count) {
@@ -335,6 +343,7 @@ export function createScene(canvas, overlay, { onSelect, reduceMotion }) {
 
   function frame() {
     requestAnimationFrame(frame);
+    tick();
     if (!visible) return;
     resize();
     const t = now();
@@ -398,5 +407,9 @@ export function createScene(canvas, overlay, { onSelect, reduceMotion }) {
 
   setMode(mode);
   requestAnimationFrame(frame);
-  return { setMode, launch, settle, setBalances, setLabels, select };
+  function setSpeed(value) {
+    speed = value;
+  }
+
+  return { setMode, launch, settle, setBalances, setLabels, select, setSpeed };
 }

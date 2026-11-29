@@ -47,7 +47,12 @@ if (publicDemo.Enabled)
 
 // The interactive demo at /demo/ is a static page that calls the endpoints below.
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    // Revalidate on every load (a cheap 304 when nothing changed), so a new
+    // deploy never mixes a cached page with newer scripts.
+    OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = "no-cache",
+});
 
 if (publicDemo.Enabled)
 {
