@@ -1,0 +1,8 @@
+# The demo page is for everyone; the API behind it is not a page.
+User-agent: *
+Allow: /
+Disallow: /accounts
+Disallow: /payments
+Disallow: /health
+
+Sitemap: https://payment-core.cahitarslan.com/sitemap.xml
