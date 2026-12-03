@@ -1,0 +1,24 @@
+# Payment Core
+
+> A small, open source payment core in C# / .NET 10 and PostgreSQL that shows how a payment system keeps money correct under retries, concurrency and failures. It is a simulation: there is no real card or bank connection, and the bank is a simulator in the same repository.
+
+## What it does
+- Double-entry ledger with append-only entries and amounts stored as integer minor units (kuruş).
+- Wallets, deposits, payments, full and partial refunds, and payouts through a bank simulator with retries and a circuit breaker.
+- Idempotency: an `Idempotency-Key` header makes a retried request return the stored answer instead of moving money again. The key, the money movement and the stored answer are written in one transaction.
+- Concurrency: rows are locked with `SELECT ... FOR UPDATE` in a fixed order and a database check keeps balances from going below zero.
+- Transactional outbox with RabbitMQ (MassTransit), end-of-day reconciliation against the ledger and the bank statement, OpenTelemetry traces and metrics.
+- Unit tests plus integration tests against real PostgreSQL, and seven architecture decision records in the repository.
+
+## Live demo
+[payment-core.cahitarslan.com/demo/](https://payment-core.cahitarslan.com/demo/) sends up to 50 real requests at once to the API and shows in a 3D scene what the ledger does with them (English and Turkish):
+- Retry storm: the same payment with one idempotency key; the money moves once and the other requests get the stored answer.
+- No idempotency key: the same payment with a new key each time; the money moves every time (a double charge).
+- Race for the balance: different payments against a balance that covers only four; exactly four go through.
+
+## Links
+- [Source code](https://github.com/cahitarslan/payment-core): MIT licence.
+- [Where payment systems lose money: 9 failure modes, measured](https://cahitarslan.com/en/blog/where-payment-systems-lose-money/): the blog post behind the project.
+
+## Author
+Cahit Arslan, .NET backend developer in Ankara, Türkiye: https://cahitarslan.com/en/

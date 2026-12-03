@@ -6,7 +6,11 @@
 <meta name="theme-color" content="#0d1a16">
 <meta name="description" content="Send real concurrent requests to a payment API and watch idempotency keys and row locks keep the ledger right.">
 <title>Payment Core · live demo</title>
+<link rel="canonical" href="https://payment-core.cahitarslan.com/demo/">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Payment Core">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="tr_TR">
 <meta property="og:url" content="https://payment-core.cahitarslan.com/demo/">
 <meta property="og:title" content="Payment Core · live demo: the same payment, sent 20 times, money moved once">
 <meta property="og:description" content="Send real concurrent requests to a payment API and watch idempotency keys and row locks keep the ledger right.">
@@ -15,6 +19,22 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Payment Core: 20 requests, 1 money movement, 19 stored answers">
 <meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "Payment Core",
+  "description": "A small payment core: double-entry ledger, idempotency keys, row locks, refunds, payouts through a bank simulator, transactional outbox and reconciliation. The live demo sends the same payment 20 times concurrently and the money moves once.",
+  "url": "https://payment-core.cahitarslan.com/demo/",
+  "image": "https://payment-core.cahitarslan.com/demo/og.png",
+  "codeRepository": "https://github.com/cahitarslan/payment-core",
+  "programmingLanguage": "C#",
+  "runtimePlatform": ".NET 10",
+  "license": "https://github.com/cahitarslan/payment-core/blob/main/LICENSE",
+  "isAccessibleForFree": true,
+  "author": { "@type": "Person", "name": "Cahit Arslan", "url": "https://cahitarslan.com/" }
+}
+</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

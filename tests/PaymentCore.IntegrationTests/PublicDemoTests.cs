@@ -105,6 +105,19 @@ public class PublicDemoTests(PublicDemoFixture api) : IClassFixture<PublicDemoFi
     }
 
     [Theory]
+    [InlineData("/robots.txt", "text/plain", "Sitemap: https://payment-core.cahitarslan.com/sitemap.xml")]
+    [InlineData("/sitemap.xml", "text/xml", "<loc>https://payment-core.cahitarslan.com/demo/</loc>")]
+    [InlineData("/llms.txt", "text/plain", "# Payment Core")]
+    public async Task Search_engines_find_the_demo_and_its_summary(string path, string mediaType, string expected)
+    {
+        var response = await GetAsVisitorAsync(path, "192.0.2.44");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(mediaType, response.Content.Headers.ContentType?.MediaType);
+        Assert.Contains(expected, await response.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
     [InlineData("2026-11-29T00:30:00Z", "2026-11-29T01:00:00Z")]
     [InlineData("2026-11-29T01:00:00Z", "2026-11-30T01:00:00Z")]
     [InlineData("2026-11-29T23:59:00Z", "2026-11-30T01:00:00Z")]
